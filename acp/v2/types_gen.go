@@ -9,22 +9,37 @@ const ProtocolVersionNumber = 2
 const (
 	AgentMethodAuthLogin              = "auth/login"
 	AgentMethodAuthLogout             = "auth/logout"
+	AgentMethodAuthStatus             = "auth/status"
 	AgentMethodInitialize             = "initialize"
+	AgentMethodMCPMessage             = "mcp/message"
+	AgentMethodProvidersDisable       = "providers/disable"
+	AgentMethodProvidersList          = "providers/list"
+	AgentMethodProvidersSet           = "providers/set"
+	AgentMethodQuotaStatus            = "quota/status"
+	AgentMethodSessionArchive         = "session/archive"
 	AgentMethodSessionCancel          = "session/cancel"
 	AgentMethodSessionClose           = "session/close"
 	AgentMethodSessionDelete          = "session/delete"
+	AgentMethodSessionFork            = "session/fork"
 	AgentMethodSessionList            = "session/list"
 	AgentMethodSessionNew             = "session/new"
+	AgentMethodSessionOptions         = "session/options"
 	AgentMethodSessionPrompt          = "session/prompt"
 	AgentMethodSessionResume          = "session/resume"
 	AgentMethodSessionSetConfigOption = "session/set_config_option"
+	AgentMethodSessionSetTitle        = "session/set_title"
+	AgentMethodSessionStatus          = "session/status"
+	AgentMethodSessionUnarchive       = "session/unarchive"
 	AgentMethodTerminalCancel         = "terminal/cancel"
 	AgentMethodToolCallCancel         = "tool_call/cancel"
 )
 
 const (
+	ClientMethodAuthStatusUpdate         = "auth/status_update"
 	ClientMethodElicitationComplete      = "elicitation/complete"
 	ClientMethodElicitationCreate        = "elicitation/create"
+	ClientMethodMCPMessage               = "mcp/message"
+	ClientMethodQuotaStatusUpdate        = "quota/status_update"
 	ClientMethodSessionRequestPermission = "session/request_permission"
 	ClientMethodSessionUpdate            = "session/update"
 )
@@ -36,13 +51,16 @@ const (
 type AbsolutePath string
 
 type AgentAuthCapabilities struct {
-	Meta map[string]any `json:"_meta,omitempty"`
+	Meta   map[string]any          `json:"_meta,omitempty"`
+	Status *AuthStatusCapabilities `json:"status,omitempty"`
 }
 
 type AgentCapabilities struct {
-	Meta    map[string]any         `json:"_meta,omitempty"`
-	Auth    *AgentAuthCapabilities `json:"auth,omitempty"`
-	Session *SessionCapabilities   `json:"session,omitempty"`
+	Meta      map[string]any         `json:"_meta,omitempty"`
+	Auth      *AgentAuthCapabilities `json:"auth,omitempty"`
+	Providers *ProvidersCapabilities `json:"providers,omitempty"`
+	Quota     *QuotaCapabilities     `json:"quota,omitempty"`
+	Session   *SessionCapabilities   `json:"session,omitempty"`
 }
 
 type AgentMessage struct {
@@ -77,11 +95,30 @@ type Annotations struct {
 	Priority     float64        `json:"priority,omitempty"`
 }
 
+type ArchiveSessionRequest struct {
+	Meta      map[string]any `json:"_meta,omitempty"`
+	SessionID SessionID      `json:"sessionId"`
+}
+
+type ArchiveSessionResponse struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
 type AudioContent struct {
 	Meta        map[string]any `json:"_meta,omitempty"`
 	Annotations *Annotations   `json:"annotations,omitempty"`
 	Data        string         `json:"data"`
 	MimeType    MediaType      `json:"mimeType"`
+}
+
+type AuthAccount struct {
+	Meta         map[string]any `json:"_meta,omitempty"`
+	Active       bool           `json:"active,omitempty"`
+	Description  string         `json:"description,omitempty"`
+	Email        string         `json:"email,omitempty"`
+	Label        string         `json:"label"`
+	Name         string         `json:"name,omitempty"`
+	Organization string         `json:"organization,omitempty"`
 }
 
 type AuthMethod = json.RawMessage
@@ -102,6 +139,35 @@ type AuthMethodTerminal struct {
 	Env         []EnvVariable  `json:"env,omitempty"`
 	MethodID    AuthMethodID   `json:"methodId"`
 	Name        string         `json:"name"`
+}
+
+type AuthState string
+
+const (
+	AuthStateAuthenticated   AuthState = "authenticated"
+	AuthStateUnauthenticated AuthState = "unauthenticated"
+	AuthStateNotRequired     AuthState = "not_required"
+	AuthStateUnknown         AuthState = "unknown"
+)
+
+type AuthStatusCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type AuthStatusRequest struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type AuthStatusResponse struct {
+	Meta     map[string]any `json:"_meta,omitempty"`
+	Accounts []AuthAccount  `json:"accounts,omitempty"`
+	State    AuthState      `json:"state"`
+}
+
+type AuthStatusUpdateNotification struct {
+	Meta     map[string]any `json:"_meta,omitempty"`
+	Accounts []AuthAccount  `json:"accounts,omitempty"`
+	State    AuthState      `json:"state"`
 }
 
 type AvailableCommand = json.RawMessage
@@ -184,9 +250,10 @@ type ClientAuthCapabilities struct {
 }
 
 type ClientCapabilities struct {
-	Meta        map[string]any           `json:"_meta,omitempty"`
-	Auth        *ClientAuthCapabilities  `json:"auth,omitempty"`
-	Elicitation *ElicitationCapabilities `json:"elicitation,omitempty"`
+	Meta        map[string]any             `json:"_meta,omitempty"`
+	Auth        *ClientAuthCapabilities    `json:"auth,omitempty"`
+	Elicitation *ElicitationCapabilities   `json:"elicitation,omitempty"`
+	Session     *ClientSessionCapabilities `json:"session,omitempty"`
 }
 
 type ClientNotification struct {
@@ -201,6 +268,12 @@ type ClientRequest struct {
 }
 
 type ClientResponse = json.RawMessage
+
+type ClientSessionCapabilities struct {
+	Meta              map[string]any                 `json:"_meta,omitempty"`
+	Commands          *CommandsCapabilities          `json:"commands,omitempty"`
+	PromptSuggestions *PromptSuggestionsCapabilities `json:"promptSuggestions,omitempty"`
+}
 
 type CloseSessionRequest struct {
 	Meta      map[string]any `json:"_meta,omitempty"`
@@ -224,6 +297,15 @@ type CommandPermissionSubject struct {
 	Cwd        AbsolutePath   `json:"cwd"`
 	TerminalID *TerminalID    `json:"terminalId,omitempty"`
 	ToolCallID *ToolCallID    `json:"toolCallId,omitempty"`
+}
+
+type CommandsCapabilities struct {
+	Meta  map[string]any             `json:"_meta,omitempty"`
+	Skill *CommandsSkillCapabilities `json:"skill,omitempty"`
+}
+
+type CommandsSkillCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
 }
 
 type CompactionID string
@@ -298,6 +380,51 @@ type CreateElicitationResponse struct {
 	Content map[string]ElicitationContentValue `json:"content,omitempty"`
 }
 
+type CursorAnchor = json.RawMessage
+
+type CursorAnchorPosition string
+
+const (
+	CursorAnchorPositionBefore CursorAnchorPosition = "before"
+	CursorAnchorPositionAfter  CursorAnchorPosition = "after"
+)
+
+type CursorCapabilities struct {
+	Meta map[string]any          `json:"_meta,omitempty"`
+	Fork *CursorForkCapabilities `json:"fork,omitempty"`
+}
+
+type CursorCompactionAnchor struct {
+	Meta         map[string]any       `json:"_meta,omitempty"`
+	CompactionID CompactionID         `json:"compactionId"`
+	Position     CursorAnchorPosition `json:"position"`
+}
+
+type CursorForkCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type CursorID string
+
+type CursorMessageAnchor struct {
+	Meta      map[string]any       `json:"_meta,omitempty"`
+	MessageID MessageID            `json:"messageId"`
+	Position  CursorAnchorPosition `json:"position"`
+}
+
+type CursorToolCallAnchor struct {
+	Meta       map[string]any       `json:"_meta,omitempty"`
+	Position   CursorAnchorPosition `json:"position"`
+	ToolCallID ToolCallID           `json:"toolCallId"`
+}
+
+type CursorUpdate struct {
+	Meta         map[string]any      `json:"_meta,omitempty"`
+	Anchor       *CursorAnchor       `json:"anchor,omitempty"`
+	Capabilities *CursorCapabilities `json:"capabilities,omitempty"`
+	CursorID     CursorID            `json:"cursorId"`
+}
+
 type DeleteSessionRequest struct {
 	Meta      map[string]any `json:"_meta,omitempty"`
 	SessionID SessionID      `json:"sessionId"`
@@ -347,6 +474,15 @@ type DiffPathChange struct {
 type DiffPathPairChange struct {
 	OldPath AbsolutePath `json:"oldPath"`
 	Path    AbsolutePath `json:"path"`
+}
+
+type DisableProviderRequest struct {
+	Meta       map[string]any `json:"_meta,omitempty"`
+	ProviderID ProviderID     `json:"providerId"`
+}
+
+type DisableProviderResponse struct {
+	Meta map[string]any `json:"_meta,omitempty"`
 }
 
 type ElicitationAcceptAction struct {
@@ -467,6 +603,8 @@ const (
 	ErrorCode32000 ErrorCode = -32000
 	ErrorCode32002 ErrorCode = -32002
 	ErrorCode32022 ErrorCode = -32022
+	ErrorCode32003 ErrorCode = -32003
+	ErrorCode32004 ErrorCode = -32004
 )
 
 type ErrorData = json.RawMessage
@@ -480,6 +618,24 @@ type ExtNotification = json.RawMessage
 type ExtRequest = json.RawMessage
 
 type ExtResponse = json.RawMessage
+
+type ForkSessionRequest struct {
+	Meta                  map[string]any               `json:"_meta,omitempty"`
+	AdditionalDirectories []AbsolutePath               `json:"additionalDirectories,omitempty"`
+	ConfigOptions         []InitialSessionConfigOption `json:"configOptions,omitempty"`
+	CursorID              *CursorID                    `json:"cursorId,omitempty"`
+	Cwd                   AbsolutePath                 `json:"cwd"`
+	MCPServers            []MCPServer                  `json:"mcpServers,omitempty"`
+	SessionID             SessionID                    `json:"sessionId"`
+	SystemPrompt          *SystemPrompt                `json:"systemPrompt,omitempty"`
+}
+
+type ForkSessionResponse struct {
+	Meta              map[string]any        `json:"_meta,omitempty"`
+	AvailableCommands []AvailableCommand    `json:"availableCommands,omitempty"`
+	ConfigOptions     []SessionConfigOption `json:"configOptions,omitempty"`
+	SessionID         SessionID             `json:"sessionId"`
+}
 
 type HTTPHeader struct {
 	Meta  map[string]any `json:"_meta,omitempty"`
@@ -508,6 +664,7 @@ type IdleStateUpdate struct {
 	Meta       map[string]any   `json:"_meta,omitempty"`
 	Background []BackgroundWork `json:"background,omitempty"`
 	StopReason string           `json:"stopReason,omitempty"`
+	Usage      *Usage           `json:"usage,omitempty"`
 }
 
 type ImageContent struct {
@@ -524,6 +681,15 @@ type Implementation struct {
 	Title   string         `json:"title,omitempty"`
 	Version string         `json:"version"`
 }
+
+type InitialSessionConfigOption struct {
+	Meta     map[string]any  `json:"_meta,omitempty"`
+	ConfigID SessionConfigID `json:"configId"`
+}
+
+type InitializeProxyRequest InitializeRequest
+
+type InitializeProxyResponse InitializeResponse
 
 type InitializeRequest struct {
 	Meta            map[string]any      `json:"_meta,omitempty"`
@@ -549,10 +715,20 @@ type IntegerPropertySchema struct {
 	Title       string         `json:"title,omitempty"`
 }
 
+type ListProvidersRequest struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type ListProvidersResponse struct {
+	Meta      map[string]any `json:"_meta,omitempty"`
+	Providers []ProviderInfo `json:"providers"`
+}
+
 type ListSessionsRequest struct {
-	Meta   map[string]any     `json:"_meta,omitempty"`
-	Cursor *SessionListCursor `json:"cursor,omitempty"`
-	Cwd    *AbsolutePath      `json:"cwd,omitempty"`
+	Meta     map[string]any        `json:"_meta,omitempty"`
+	Archived *SessionArchiveFilter `json:"archived,omitempty"`
+	Cursor   *SessionListCursor    `json:"cursor,omitempty"`
+	Cwd      *AbsolutePath         `json:"cwd,omitempty"`
 }
 
 type ListSessionsResponse struct {
@@ -560,6 +736,16 @@ type ListSessionsResponse struct {
 	NextCursor *SessionListCursor `json:"nextCursor,omitempty"`
 	Sessions   []SessionInfo      `json:"sessions"`
 }
+
+type LlmProtocol string
+
+const (
+	LlmProtocolAnthropic LlmProtocol = "anthropic"
+	LlmProtocolOpenai    LlmProtocol = "openai"
+	LlmProtocolAzure     LlmProtocol = "azure"
+	LlmProtocolVertex    LlmProtocol = "vertex"
+	LlmProtocolBedrock   LlmProtocol = "bedrock"
+)
 
 type LoginAuthRequest struct {
 	Meta     map[string]any `json:"_meta,omitempty"`
@@ -578,17 +764,38 @@ type LogoutAuthResponse struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 }
 
+type MCPACPCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
 type MCPCapabilities struct {
 	Meta  map[string]any        `json:"_meta,omitempty"`
+	ACP   *MCPACPCapabilities   `json:"acp,omitempty"`
 	HTTP  *MCPHTTPCapabilities  `json:"http,omitempty"`
 	Stdio *MCPStdioCapabilities `json:"stdio,omitempty"`
+}
+
+type MCPError struct {
+	Code    int32           `json:"code"`
+	Data    json.RawMessage `json:"data,omitempty"`
+	Message string          `json:"message"`
 }
 
 type MCPHTTPCapabilities struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 }
 
+type MCPRequestID string
+
 type MCPServer = json.RawMessage
+
+type MCPServerACP struct {
+	Meta     map[string]any `json:"_meta,omitempty"`
+	Name     string         `json:"name"`
+	ServerID MCPServerACPID `json:"serverId"`
+}
+
+type MCPServerACPID string
 
 type MCPServerHTTP struct {
 	Meta    map[string]any `json:"_meta,omitempty"`
@@ -613,6 +820,26 @@ type MediaType string
 
 type MessageID string
 
+type MessageMCPNotification struct {
+	Meta      map[string]any `json:"_meta,omitempty"`
+	Method    string         `json:"method"`
+	Params    map[string]any `json:"params,omitempty"`
+	RequestID MCPRequestID   `json:"requestId"`
+	ServerID  MCPServerACPID `json:"serverId"`
+}
+
+type MessageMCPRequest struct {
+	Meta       map[string]any `json:"_meta,omitempty"`
+	Method     string         `json:"method"`
+	Params     map[string]any `json:"params,omitempty"`
+	RequestID  MCPRequestID   `json:"requestId"`
+	ServerID   MCPServerACPID `json:"serverId"`
+	SessionID  *SessionID     `json:"sessionId,omitempty"`
+	ToolCallID *ToolCallID    `json:"toolCallId,omitempty"`
+}
+
+type MessageMCPResponse = json.RawMessage
+
 type MultiSelectItems struct {
 	Meta  map[string]any `json:"_meta,omitempty"`
 	AnyOf []EnumOption   `json:"anyOf,omitempty"`
@@ -631,11 +858,12 @@ type MultiSelectPropertySchema struct {
 }
 
 type NewSessionRequest struct {
-	Meta                  map[string]any `json:"_meta,omitempty"`
-	AdditionalDirectories []AbsolutePath `json:"additionalDirectories,omitempty"`
-	Cwd                   AbsolutePath   `json:"cwd"`
-	MCPServers            []MCPServer    `json:"mcpServers,omitempty"`
-	SystemPrompt          *SystemPrompt  `json:"systemPrompt,omitempty"`
+	Meta                  map[string]any               `json:"_meta,omitempty"`
+	AdditionalDirectories []AbsolutePath               `json:"additionalDirectories,omitempty"`
+	ConfigOptions         []InitialSessionConfigOption `json:"configOptions,omitempty"`
+	Cwd                   AbsolutePath                 `json:"cwd"`
+	MCPServers            []MCPServer                  `json:"mcpServers,omitempty"`
+	SystemPrompt          *SystemPrompt                `json:"systemPrompt,omitempty"`
 }
 
 type NewSessionResponse struct {
@@ -747,6 +975,7 @@ type PromptCapabilities struct {
 	Audio           *PromptAudioCapabilities           `json:"audio,omitempty"`
 	EmbeddedContext *PromptEmbeddedContextCapabilities `json:"embeddedContext,omitempty"`
 	Image           *PromptImageCapabilities           `json:"image,omitempty"`
+	Skill           *PromptSkillCapabilities           `json:"skill,omitempty"`
 }
 
 type PromptEmbeddedContextCapabilities struct {
@@ -769,7 +998,160 @@ type PromptResponse struct {
 	MessageID MessageID      `json:"messageId"`
 }
 
+type PromptSkillCapabilities struct {
+	Meta   map[string]any                 `json:"_meta,omitempty"`
+	Inline *PromptSkillInlineCapabilities `json:"inline,omitempty"`
+}
+
+type PromptSkillInlineCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type PromptSuggestion struct {
+	Meta   map[string]any `json:"_meta,omitempty"`
+	Prompt []ContentBlock `json:"prompt"`
+}
+
+type PromptSuggestionsAudioCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type PromptSuggestionsCapabilities struct {
+	Meta            map[string]any                                `json:"_meta,omitempty"`
+	Audio           *PromptSuggestionsAudioCapabilities           `json:"audio,omitempty"`
+	EmbeddedContext *PromptSuggestionsEmbeddedContextCapabilities `json:"embeddedContext,omitempty"`
+	Image           *PromptSuggestionsImageCapabilities           `json:"image,omitempty"`
+}
+
+type PromptSuggestionsEmbeddedContextCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type PromptSuggestionsImageCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type PromptSuggestionsUpdate struct {
+	Meta        map[string]any     `json:"_meta,omitempty"`
+	Suggestions []PromptSuggestion `json:"suggestions"`
+}
+
 type ProtocolVersion uint16
+
+type ProviderCurrentConfig struct {
+	Meta    map[string]any `json:"_meta,omitempty"`
+	ApiType LlmProtocol    `json:"apiType"`
+	BaseURL string         `json:"baseUrl"`
+}
+
+type ProviderID string
+
+type ProviderInfo struct {
+	Meta       map[string]any         `json:"_meta,omitempty"`
+	Current    *ProviderCurrentConfig `json:"current,omitempty"`
+	ProviderID ProviderID             `json:"providerId"`
+	Required   bool                   `json:"required"`
+	Supported  []LlmProtocol          `json:"supported"`
+}
+
+type ProvidersCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type ProxyNotification struct {
+	Method string                      `json:"method"`
+	Params *ProxySuccessorNotification `json:"params,omitempty"`
+}
+
+type ProxyRequest struct {
+	ID     RequestID       `json:"id"`
+	Method string          `json:"method"`
+	Params json.RawMessage `json:"params,omitempty"`
+}
+
+type ProxyResponse = json.RawMessage
+
+type ProxySuccessorNotification struct {
+	Meta   map[string]any  `json:"_meta,omitempty"`
+	Method string          `json:"method"`
+	Params json.RawMessage `json:"params,omitempty"`
+}
+
+type ProxySuccessorRequest struct {
+	Meta   map[string]any  `json:"_meta,omitempty"`
+	Method string          `json:"method"`
+	Params json.RawMessage `json:"params,omitempty"`
+}
+
+type ProxySuccessorResponse = json.RawMessage
+
+type QuotaCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type QuotaExceededErrorData struct {
+	Meta     map[string]any `json:"_meta,omitempty"`
+	MeterID  *QuotaMeterID  `json:"meterId,omitempty"`
+	PoolID   *QuotaPoolID   `json:"poolId,omitempty"`
+	ResetsAt string         `json:"resetsAt,omitempty"`
+}
+
+type QuotaMeter struct {
+	Meta        map[string]any    `json:"_meta,omitempty"`
+	Label       string            `json:"label,omitempty"`
+	Limit       float64           `json:"limit,omitempty"`
+	MeterID     QuotaMeterID      `json:"meterId"`
+	Remaining   float64           `json:"remaining,omitempty"`
+	ResetsAt    string            `json:"resetsAt,omitempty"`
+	Status      *QuotaMeterStatus `json:"status,omitempty"`
+	Unit        string            `json:"unit,omitempty"`
+	Used        float64           `json:"used,omitempty"`
+	UsedPercent float64           `json:"usedPercent,omitempty"`
+	Window      string            `json:"window,omitempty"`
+}
+
+type QuotaMeterID string
+
+type QuotaMeterStatus string
+
+const (
+	QuotaMeterStatusOk       QuotaMeterStatus = "ok"
+	QuotaMeterStatusWarning  QuotaMeterStatus = "warning"
+	QuotaMeterStatusExceeded QuotaMeterStatus = "exceeded"
+)
+
+type QuotaPool struct {
+	Meta        map[string]any  `json:"_meta,omitempty"`
+	Description string          `json:"description,omitempty"`
+	Label       string          `json:"label,omitempty"`
+	Meters      []QuotaMeter    `json:"meters"`
+	PoolID      QuotaPoolID     `json:"poolId"`
+	State       *QuotaPoolState `json:"state,omitempty"`
+}
+
+type QuotaPoolID string
+
+type QuotaPoolState string
+
+const (
+	QuotaPoolStateAvailable   QuotaPoolState = "available"
+	QuotaPoolStateExhausted   QuotaPoolState = "exhausted"
+	QuotaPoolStateUnavailable QuotaPoolState = "unavailable"
+)
+
+type QuotaStatusRequest struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type QuotaStatusResponse struct {
+	Meta  map[string]any `json:"_meta,omitempty"`
+	Pools []QuotaPool    `json:"pools"`
+}
+
+type QuotaStatusUpdateNotification struct {
+	Meta  map[string]any `json:"_meta,omitempty"`
+	Pools []QuotaPool    `json:"pools"`
+}
 
 type ReplayComplete struct {
 	Meta map[string]any `json:"_meta,omitempty"`
@@ -819,13 +1201,14 @@ type ResourceLink struct {
 }
 
 type ResumeSessionRequest struct {
-	Meta                  map[string]any `json:"_meta,omitempty"`
-	AdditionalDirectories []AbsolutePath `json:"additionalDirectories,omitempty"`
-	Cwd                   AbsolutePath   `json:"cwd"`
-	MCPServers            []MCPServer    `json:"mcpServers,omitempty"`
-	ReplayFrom            *ReplayFrom    `json:"replayFrom,omitempty"`
-	SessionID             SessionID      `json:"sessionId"`
-	SystemPrompt          *SystemPrompt  `json:"systemPrompt,omitempty"`
+	Meta                  map[string]any               `json:"_meta,omitempty"`
+	AdditionalDirectories []AbsolutePath               `json:"additionalDirectories,omitempty"`
+	ConfigOptions         []InitialSessionConfigOption `json:"configOptions,omitempty"`
+	Cwd                   AbsolutePath                 `json:"cwd"`
+	MCPServers            []MCPServer                  `json:"mcpServers,omitempty"`
+	ReplayFrom            *ReplayFrom                  `json:"replayFrom,omitempty"`
+	SessionID             SessionID                    `json:"sessionId"`
+	SystemPrompt          *SystemPrompt                `json:"systemPrompt,omitempty"`
 }
 
 type ResumeSessionResponse struct {
@@ -855,6 +1238,18 @@ type SessionAdditionalDirectoriesCapabilities struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 }
 
+type SessionArchiveCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type SessionArchiveFilter string
+
+const (
+	SessionArchiveFilterExclude SessionArchiveFilter = "exclude"
+	SessionArchiveFilterInclude SessionArchiveFilter = "include"
+	SessionArchiveFilterOnly    SessionArchiveFilter = "only"
+)
+
 type SessionCancelCapabilities struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 }
@@ -862,10 +1257,15 @@ type SessionCancelCapabilities struct {
 type SessionCapabilities struct {
 	Meta                  map[string]any                            `json:"_meta,omitempty"`
 	AdditionalDirectories *SessionAdditionalDirectoriesCapabilities `json:"additionalDirectories,omitempty"`
+	Archive               *SessionArchiveCapabilities               `json:"archive,omitempty"`
 	Delete                *SessionDeleteCapabilities                `json:"delete,omitempty"`
+	Fork                  *SessionForkCapabilities                  `json:"fork,omitempty"`
 	MCP                   *MCPCapabilities                          `json:"mcp,omitempty"`
+	Options               *SessionOptionsCapabilities               `json:"options,omitempty"`
 	Prompt                *PromptCapabilities                       `json:"prompt,omitempty"`
+	Status                *SessionStatusCapabilities                `json:"status,omitempty"`
 	SystemPrompt          *SessionSystemPromptCapabilities          `json:"systemPrompt,omitempty"`
+	Title                 *SessionTitleCapabilities                 `json:"title,omitempty"`
 }
 
 type SessionConfigBoolean struct {
@@ -890,6 +1290,7 @@ const (
 	SessionConfigOptionCategoryMode         SessionConfigOptionCategory = "mode"
 	SessionConfigOptionCategoryModel        SessionConfigOptionCategory = "model"
 	SessionConfigOptionCategoryModelConfig  SessionConfigOptionCategory = "model_config"
+	SessionConfigOptionCategorySpeed        SessionConfigOptionCategory = "speed"
 	SessionConfigOptionCategoryThoughtLevel SessionConfigOptionCategory = "thought_level"
 )
 
@@ -920,11 +1321,16 @@ type SessionDeleteCapabilities struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 }
 
+type SessionForkCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
 type SessionID string
 
 type SessionInfo struct {
 	Meta                  map[string]any `json:"_meta,omitempty"`
 	AdditionalDirectories []AbsolutePath `json:"additionalDirectories,omitempty"`
+	Archived              bool           `json:"archived,omitempty"`
 	Cwd                   AbsolutePath   `json:"cwd"`
 	SessionID             SessionID      `json:"sessionId"`
 	Title                 string         `json:"title,omitempty"`
@@ -960,9 +1366,48 @@ type SessionNotFoundErrorData struct {
 	SessionID SessionID      `json:"sessionId"`
 }
 
+type SessionOptionsCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type SessionOptionsRequest struct {
+	Meta                  map[string]any `json:"_meta,omitempty"`
+	AdditionalDirectories []AbsolutePath `json:"additionalDirectories,omitempty"`
+	Cwd                   AbsolutePath   `json:"cwd"`
+	SessionID             *SessionID     `json:"sessionId,omitempty"`
+}
+
+type SessionOptionsResponse struct {
+	Meta              map[string]any        `json:"_meta,omitempty"`
+	AvailableCommands []AvailableCommand    `json:"availableCommands,omitempty"`
+	ConfigOptions     []SessionConfigOption `json:"configOptions,omitempty"`
+}
+
 type SessionReference struct {
 	Meta      map[string]any `json:"_meta,omitempty"`
 	SessionID SessionID      `json:"sessionId"`
+}
+
+type SessionStatus string
+
+const (
+	SessionStatusOpen  SessionStatus = "open"
+	SessionStatusSaved SessionStatus = "saved"
+)
+
+type SessionStatusCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+type SessionStatusRequest struct {
+	Meta      map[string]any `json:"_meta,omitempty"`
+	SessionID SessionID      `json:"sessionId"`
+}
+
+type SessionStatusResponse struct {
+	Meta   map[string]any `json:"_meta,omitempty"`
+	State  *StateUpdate   `json:"state,omitempty"`
+	Status SessionStatus  `json:"status"`
 }
 
 type SessionSystemPromptCapabilities struct {
@@ -979,7 +1424,23 @@ type SessionSystemPromptOverrideCapabilities struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 }
 
+type SessionTitleCapabilities struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
 type SessionUpdate = json.RawMessage
+
+type SetProviderRequest struct {
+	Meta       map[string]any    `json:"_meta,omitempty"`
+	ApiType    LlmProtocol       `json:"apiType"`
+	BaseURL    string            `json:"baseUrl"`
+	Headers    map[string]string `json:"headers,omitempty"`
+	ProviderID ProviderID        `json:"providerId"`
+}
+
+type SetProviderResponse struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
 
 type SetSessionConfigOptionRequest struct {
 	Meta      map[string]any  `json:"_meta,omitempty"`
@@ -992,6 +1453,29 @@ type SetSessionConfigOptionRequest struct {
 type SetSessionConfigOptionResponse struct {
 	Meta          map[string]any        `json:"_meta,omitempty"`
 	ConfigOptions []SessionConfigOption `json:"configOptions"`
+}
+
+type SetSessionTitleRequest struct {
+	Meta      map[string]any `json:"_meta,omitempty"`
+	SessionID SessionID      `json:"sessionId"`
+	Title     string         `json:"title"`
+}
+
+type SetSessionTitleResponse struct {
+	Meta  map[string]any `json:"_meta,omitempty"`
+	Title string         `json:"title"`
+}
+
+type Skill struct {
+	Meta        map[string]any `json:"_meta,omitempty"`
+	Description string         `json:"description"`
+	Name        string         `json:"name"`
+	Path        *AbsolutePath  `json:"path,omitempty"`
+}
+
+type SkillReference struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+	Name string         `json:"name"`
 }
 
 type StateUpdate = json.RawMessage
@@ -1198,6 +1682,15 @@ const (
 	ToolKindOther      ToolKind = "other"
 )
 
+type UnarchiveSessionRequest struct {
+	Meta      map[string]any `json:"_meta,omitempty"`
+	SessionID SessionID      `json:"sessionId"`
+}
+
+type UnarchiveSessionResponse struct {
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
 type UnknownStateUpdate struct {
 	Meta       map[string]any   `json:"_meta,omitempty"`
 	Background []BackgroundWork `json:"background,omitempty"`
@@ -1215,11 +1708,21 @@ type UpdateSessionNotification struct {
 	Update    SessionUpdate  `json:"update"`
 }
 
+type Usage struct {
+	Meta              map[string]any `json:"_meta,omitempty"`
+	CachedReadTokens  int            `json:"cachedReadTokens,omitempty"`
+	CachedWriteTokens int            `json:"cachedWriteTokens,omitempty"`
+	InputTokens       int            `json:"inputTokens"`
+	OutputTokens      int            `json:"outputTokens"`
+	ThoughtTokens     int            `json:"thoughtTokens,omitempty"`
+	TotalTokens       int            `json:"totalTokens"`
+}
+
 type UsageUpdate struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 	Cost *Cost          `json:"cost,omitempty"`
-	Size int            `json:"size"`
-	Used int            `json:"used"`
+	Size int            `json:"size,omitempty"`
+	Used int            `json:"used,omitempty"`
 }
 
 type UserMessage struct {

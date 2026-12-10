@@ -36,6 +36,7 @@ const (
 	SessionUpdateSubagent               SessionUpdateKind = "subagent_update"
 	SessionUpdateSessionMessage         SessionUpdateKind = "session_message"
 	SessionUpdateSessionMessageChunk    SessionUpdateKind = "session_message_chunk"
+	SessionUpdatePromptSuggestions      SessionUpdateKind = "prompt_suggestions_update"
 )
 
 type DecodedSessionUpdate interface {
@@ -134,6 +135,11 @@ type ConfigOptionSessionUpdate struct {
 type SessionInfoSessionUpdate struct {
 	sessionUpdateBase
 	SessionInfoUpdate
+}
+
+type PromptSuggestionsSessionUpdate struct {
+	sessionUpdateBase
+	PromptSuggestionsUpdate
 }
 
 type UsageSessionUpdate struct {
@@ -235,6 +241,7 @@ var sessionUpdateDecoders = map[SessionUpdateKind]func(json.RawMessage) (Decoded
 	SessionUpdateSubagent:               decodeUpdateAs[SubagentSessionUpdate],
 	SessionUpdateSessionMessage:         decodeUpdateAs[SessionMessageUpdate],
 	SessionUpdateSessionMessageChunk:    decodeUpdateAs[SessionMessageChunkUpdate],
+	SessionUpdatePromptSuggestions:      decodeUpdateAs[PromptSuggestionsSessionUpdate],
 }
 
 func DecodeSessionUpdate(raw json.RawMessage) (DecodedSessionUpdate, error) {
